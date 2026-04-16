@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flags of the World – 3D Globe</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; }
+
+    #ui {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      color: rgba(255, 255, 255, 0.88);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      pointer-events: none;
+      text-shadow: 0 1px 10px rgba(0,0,0,0.9);
+    }
+    #ui h1 {
+      font-size: 22px;
+      font-weight: 200;
+      letter-spacing: 7px;
+      text-transform: uppercase;
+    }
+    #ui p {
+      font-size: 12px;
+      opacity: 0.55;
+      margin-top: 5px;
+      letter-spacing: 1px;
+    }
+
+    #tooltip {
+      position: fixed;
+      background: rgba(0, 5, 25, 0.88);
+      border: 1px solid rgba(120, 200, 255, 0.45);
+      color: #fff;
+      padding: 6px 13px;
+      border-radius: 5px;
+      font: 13px/1.5 'Segoe UI', system-ui, sans-serif;
+      pointer-events: none;
+      display: none;
+      white-space: nowrap;
+      backdrop-filter: blur(4px);
+    }
+
+    #counter {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      color: rgba(255,255,255,0.35);
+      font: 11px/1 'Segoe UI', system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+
+<div id="ui">
+  <h1>Flags of the World</h1>
+  <p>Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Hover a flag to identify</p>
+</div>
+<div id="tooltip"></div>
+<div id="counter">Loading…</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ── Scene ─────────────────────────────────────────────── */
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 2000);
+camera.position.z = 18;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping    = true;
+controls.dampingFactor    = 0.07;
+controls.minDistance      = 7;
+controls.maxDistance      = 50;
+controls.autoRotate       = true;
+controls.autoRotateSpeed  = 0.35;
+
+/* ── Lights ─────────────────────────────────────────────── */
+scene.add(new THREE.AmbientLight(0x334466, 2.5));
+const sun = new THREE.DirectionalLight(0xfff5e0, 2.2);
+sun.position.set(12, 5, 8);
+scene.add(sun);
+
+/* ── Stars ──────────────────────────────────────────────── */
+{
+  const pos = [];
+  for (let i = 0; i < 9000; i++) {
+    const r = 500, θ = Math.random() * Math.PI * 2, φ = Math.acos(2 * Math.random() - 1);
+    pos.push(r * Math.sin(φ) * Math.cos(θ), r * Math.cos(φ), r * Math.sin(φ) * Math.sin(θ));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, sizeAttenuation: true })));
+}
+
+/* ── Earth ──────────────────────────────────────────────── */
+const R = 5;
+const loader = new THREE.TextureLoader();
+
+const earth = new THREE.Mesh(
+  new THREE.SphereGeometry(R, 72, 72),
+  new THREE.MeshPhongMaterial({
+    map:         loader.load('https://unpkg.com/three-globe@2.27.2/example/img/earth-blue-marble.jpg'),
+    specularMap: loader.load('https://unpkg.com/three-globe@2.27.2/example/img/earth-water.png'),
+    specular:    new THREE.Color(0x1a1a44),
+    shininess:   18,
+  })
+);
+scene.add(earth);
+
+/* ── Atmosphere glow (custom shader) ───────────────────── */
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(R * 1.18, 40, 40),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    transparent: true,
+    vertexShader: `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      void main() {
+        float i = pow(max(0.0, 0.58 - dot(vNormal, vec3(0,0,1))), 3.0);
+        gl_FragColor = vec4(0.18, 0.52, 1.0, i * 1.4);
+      }
+    `,
+  })
+));
+
+/* ── Helpers ─────────────────────────────────────────────── */
+
+/** Convert geographic coordinates to a 3-D point on a sphere of radius r. */
+function geo2xyz(lat, lon, r) {
+  const φ = (90 - lat) * Math.PI / 180;
+  const λ = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(
+    -r * Math.sin(φ) * Math.cos(λ),
+     r * Math.cos(φ),
+     r * Math.sin(φ) * Math.sin(λ),
+  );
+}
+
+/**
+ * Returns a quaternion that orients a PlaneGeometry (default normal = +Z)
+ * so it lies tangent to the sphere surface at (lat, lon), with the "top"
+ * of the flag tilted toward the nearest pole.
+ */
+function flagQuaternion(lat, lon) {
+  const outward = geo2xyz(lat, lon, 1); // unit surface normal
+  const north   = new THREE.Vector3(0, 1, 0);
+
+  // Project north onto the tangent plane
+  let up = north.clone().sub(outward.clone().multiplyScalar(north.dot(outward)));
+  if (up.length() < 1e-4) up.set(1, 0, 0);   // degenerate at poles
+  else up.normalize();
+
+  const right = up.clone().cross(outward).normalize();
+  // basis: X = right, Y = up, Z = outward → plane normal faces outward
+  return new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(right, up, outward)
+  );
+}
+
+/* ── Country data [code, name, lat, lon] ────────────────── */
+const COUNTRIES = [
+  // Africa
+  ['dz','Algeria',28.03,1.66],
+  ['ao','Angola',-11.2,17.87],
+  ['bj','Benin',9.31,2.32],
+  ['bw','Botswana',-22.33,24.68],
+  ['bf','Burkina Faso',12.37,-1.56],
+  ['bi','Burundi',-3.37,29.92],
+  ['cm','Cameroon',3.85,11.5],
+  ['cv','Cape Verde',16,-24],
+  ['cf','Central African Rep.',6.61,20.94],
+  ['td','Chad',15.45,18.73],
+  ['km','Comoros',-11.64,43.33],
+  ['cg','Republic of Congo',-0.23,15.83],
+  ['cd','DR Congo',-4.04,21.76],
+  ['dj','Djibouti',11.83,42.59],
+  ['eg','Egypt',26.82,30.8],
+  ['gq','Equatorial Guinea',1.65,10.27],
+  ['er','Eritrea',15.18,39.78],
+  ['sz','Eswatini',-26.52,31.47],
+  ['et','Ethiopia',9.14,40.49],
+  ['ga','Gabon',-0.8,11.61],
+  ['gm','Gambia',13.44,-15.31],
+  ['gh','Ghana',7.95,-1.02],
+  ['gn','Guinea',9.95,-11.24],
+  ['gw','Guinea-Bissau',11.8,-15.18],
+  ['ci',"Côte d'Ivoire",7.54,-5.55],
+  ['ke','Kenya',-0.02,37.91],
+  ['ls','Lesotho',-29.61,28.23],
+  ['lr','Liberia',6.43,-9.43],
+  ['ly','Libya',26.34,17.23],
+  ['mg','Madagascar',-18.77,46.87],
+  ['mw','Malawi',-13.25,34.3],
+  ['ml','Mali',17.57,-3.99],
+  ['mr','Mauritania',21,-10.94],
+  ['mu','Mauritius',-20.35,57.55],
+  ['ma','Morocco',31.79,-7.09],
+  ['mz','Mozambique',-18.67,35.53],
+  ['na','Namibia',-22.96,18.49],
+  ['ne','Niger',17.61,8.08],
+  ['ng','Nigeria',9.08,8.68],
+  ['rw','Rwanda',-1.94,29.87],
+  ['st','São Tomé & Príncipe',0.19,6.61],
+  ['sn','Senegal',14.5,-14.45],
+  ['sc','Seychelles',-4.68,55.49],
+  ['sl','Sierra Leone',8.46,-11.78],
+  ['so','Somalia',5.15,46.2],
+  ['za','South Africa',-30.56,22.94],
+  ['ss','South Sudan',7.86,29.69],
+  ['sd','Sudan',12.86,30.22],
+  ['tz','Tanzania',-6.37,34.89],
+  ['tg','Togo',8.62,0.82],
+  ['tn','Tunisia',33.89,9.54],
+  ['ug','Uganda',1.37,32.29],
+  ['zm','Zambia',-13.13,27.85],
+  ['zw','Zimbabwe',-19.02,29.15],
+
+  // Americas
+  ['ag','Antigua & Barbuda',17.07,-61.8],
+  ['ar','Argentina',-38.42,-63.62],
+  ['bs','Bahamas',25.03,-77.4],
+  ['bb','Barbados',13.19,-59.54],
+  ['bz','Belize',17.19,-88.5],
+  ['bo','Bolivia',-16.29,-63.59],
+  ['br','Brazil',-14.24,-51.93],
+  ['ca','Canada',56.13,-106.35],
+  ['cl','Chile',-35.68,-71.54],
+  ['co','Colombia',4.57,-74.3],
+  ['cr','Costa Rica',9.75,-83.75],
+  ['cu','Cuba',21.52,-77.78],
+  ['dm','Dominica',15.41,-61.37],
+  ['do','Dominican Republic',18.74,-70.16],
+  ['ec','Ecuador',-1.83,-78.18],
+  ['sv','El Salvador',13.79,-88.9],
+  ['gd','Grenada',12.12,-61.68],
+  ['gt','Guatemala',15.78,-90.23],
+  ['gy','Guyana',4.86,-58.93],
+  ['ht','Haiti',18.97,-72.29],
+  ['hn','Honduras',15.2,-86.24],
+  ['jm','Jamaica',18.1,-77.3],
+  ['mx','Mexico',23.63,-102.55],
+  ['ni','Nicaragua',12.87,-85.21],
+  ['pa','Panama',8.54,-80.78],
+  ['py','Paraguay',-23.44,-58.44],
+  ['pe','Peru',-9.19,-75.02],
+  ['kn','Saint Kitts & Nevis',17.36,-62.78],
+  ['lc','Saint Lucia',13.91,-60.98],
+  ['vc','St Vincent & Grenadines',13.25,-61.2],
+  ['sr','Suriname',3.92,-56.03],
+  ['tt','Trinidad & Tobago',10.69,-61.22],
+  ['us','United States',37.09,-95.71],
+  ['uy','Uruguay',-32.52,-55.77],
+  ['ve','Venezuela',6.42,-66.59],
+
+  // Asia
+  ['af','Afghanistan',33.94,67.71],
+  ['am','Armenia',40.07,45.04],
+  ['az','Azerbaijan',40.14,47.58],
+  ['bh','Bahrain',26.02,50.55],
+  ['bd','Bangladesh',23.68,90.36],
+  ['bt','Bhutan',27.51,90.43],
+  ['bn','Brunei',4.54,114.73],
+  ['kh','Cambodia',12.57,104.99],
+  ['cn','China',35.86,104.2],
+  ['cy','Cyprus',35.13,33.43],
+  ['ge','Georgia',42.32,43.36],
+  ['in','India',20.59,78.96],
+  ['id','Indonesia',-0.79,113.92],
+  ['ir','Iran',32.43,53.69],
+  ['iq','Iraq',33.22,43.68],
+  ['il','Israel',31.05,34.85],
+  ['jp','Japan',36.2,138.25],
+  ['jo','Jordan',30.59,36.24],
+  ['kz','Kazakhstan',48.02,66.92],
+  ['kw','Kuwait',29.31,47.48],
+  ['kg','Kyrgyzstan',41.2,74.77],
+  ['la','Laos',19.86,102.5],
+  ['lb','Lebanon',33.85,35.86],
+  ['my','Malaysia',4.21,108.09],
+  ['mv','Maldives',3.2,73.22],
+  ['mn','Mongolia',46.86,103.85],
+  ['mm','Myanmar',21.92,95.96],
+  ['np','Nepal',28.39,84.12],
+  ['kp','North Korea',40.34,127.51],
+  ['om','Oman',21.51,55.92],
+  ['pk','Pakistan',30.38,69.35],
+  ['ps','Palestine',31.95,35.23],
+  ['ph','Philippines',12.88,121.77],
+  ['qa','Qatar',25.35,51.18],
+  ['sa','Saudi Arabia',23.89,45.08],
+  ['sg','Singapore',1.36,103.82],
+  ['kr','South Korea',35.91,127.77],
+  ['lk','Sri Lanka',7.87,80.77],
+  ['sy','Syria',34.8,38.99],
+  ['tw','Taiwan',23.7,121],
+  ['tj','Tajikistan',38.86,71.28],
+  ['th','Thailand',15.87,100.99],
+  ['tl','Timor-Leste',-8.87,125.73],
+  ['tr','Turkey',38.96,35.24],
+  ['tm','Turkmenistan',38.97,59.56],
+  ['ae','UAE',23.42,53.85],
+  ['uz','Uzbekistan',41.38,64.59],
+  ['vn','Vietnam',14.06,108.28],
+  ['ye','Yemen',15.55,48.52],
+
+  // Europe
+  ['al','Albania',41.15,20.17],
+  ['ad','Andorra',42.55,1.6],
+  ['at','Austria',47.52,14.55],
+  ['by','Belarus',53.71,27.95],
+  ['be','Belgium',50.5,4.47],
+  ['ba','Bosnia & Herzegovina',43.92,17.68],
+  ['bg','Bulgaria',42.73,25.49],
+  ['hr','Croatia',45.1,15.2],
+  ['cz','Czech Republic',49.82,15.47],
+  ['dk','Denmark',56.26,9.5],
+  ['ee','Estonia',58.6,25.01],
+  ['fi','Finland',61.92,25.75],
+  ['fr','France',46.23,2.21],
+  ['de','Germany',51.17,10.45],
+  ['gr','Greece',39.07,21.82],
+  ['hu','Hungary',47.16,19.5],
+  ['is','Iceland',64.96,-19.02],
+  ['ie','Ireland',53.41,-8.24],
+  ['it','Italy',41.87,12.57],
+  ['xk','Kosovo',42.6,20.9],
+  ['lv','Latvia',56.88,24.6],
+  ['li','Liechtenstein',47.14,9.55],
+  ['lt','Lithuania',55.17,23.88],
+  ['lu','Luxembourg',49.82,6.13],
+  ['mt','Malta',35.94,14.38],
+  ['md','Moldova',47.41,28.37],
+  ['mc','Monaco',43.73,7.41],
+  ['me','Montenegro',42.71,19.37],
+  ['nl','Netherlands',52.13,5.29],
+  ['mk','North Macedonia',41.61,21.75],
+  ['no','Norway',60.47,8.47],
+  ['pl','Poland',51.92,19.15],
+  ['pt','Portugal',39.4,-8.22],
+  ['ro','Romania',45.94,24.97],
+  ['ru','Russia',61.52,105.32],
+  ['sm','San Marino',43.94,12.46],
+  ['rs','Serbia',44.02,21.01],
+  ['sk','Slovakia',48.67,19.7],
+  ['si','Slovenia',46.15,14.99],
+  ['es','Spain',40.46,-3.75],
+  ['se','Sweden',60.13,18.64],
+  ['ch','Switzerland',46.82,8.23],
+  ['ua','Ukraine',48.38,31.17],
+  ['gb','United Kingdom',55.38,-3.44],
+  ['va','Vatican City',41.9,12.45],
+
+  // Oceania
+  ['au','Australia',-25.27,133.78],
+  ['fj','Fiji',-17.71,178.07],
+  ['ki','Kiribati',-3.37,-168.73],
+  ['mh','Marshall Islands',7.13,171.18],
+  ['fm','Micronesia',7.43,150.55],
+  ['nr','Nauru',-0.52,166.93],
+  ['nz','New Zealand',-40.9,174.89],
+  ['pw','Palau',7.51,134.58],
+  ['pg','Papua New Guinea',-6.31,143.96],
+  ['ws','Samoa',-13.76,-172.1],
+  ['sb','Solomon Islands',-9.65,160.16],
+  ['to','Tonga',-21.18,-175.2],
+  ['tv','Tuvalu',-7.11,177.65],
+  ['vu','Vanuatu',-15.38,166.96],
+];
+
+/* ── Flags ───────────────────────────────────────────────── */
+const FLAG_W  = 0.33;
+const FLAG_H  = FLAG_W * (2 / 3);
+const sharedGeo = new THREE.PlaneGeometry(FLAG_W, FLAG_H);
+const flagMeshes = [];
+let loaded = 0;
+const total = COUNTRIES.length;
+const counterEl = document.getElementById('counter');
+
+COUNTRIES.forEach(([code, name, lat, lon]) => {
+  const pos  = geo2xyz(lat, lon, R * 1.022);
+  const quat = flagQuaternion(lat, lon);
+
+  loader.load(
+    `https://flagcdn.com/w80/${code}.png`,
+    tex => {
+      loaded++;
+      counterEl.textContent = loaded < total
+        ? `Loading flags… ${loaded} / ${total}`
+        : `${total} countries`;
+
+      tex.minFilter = THREE.LinearFilter;
+      const mat  = new THREE.MeshLambertMaterial({
+        map: tex,
+        transparent: true,
+        alphaTest: 0.05,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(sharedGeo, mat);
+      mesh.position.copy(pos);
+      mesh.quaternion.copy(quat);
+      mesh.userData = { name };
+      scene.add(mesh);
+      flagMeshes.push(mesh);
+    },
+    undefined,
+    () => {
+      loaded++;
+      counterEl.textContent = loaded < total
+        ? `Loading flags… ${loaded} / ${total}`
+        : `${total} countries`;
+    }
+  );
+});
+
+/* ── Raycaster / hover ───────────────────────────────────── */
+const raycaster = new THREE.Raycaster();
+const mouse     = new THREE.Vector2(-9999, -9999);
+const tooltip   = document.getElementById('tooltip');
+let hovered     = null;
+
+window.addEventListener('mousemove', e => {
+  mouse.set(
+    (e.clientX / innerWidth)  *  2 - 1,
+    (e.clientY / innerHeight) * -2 + 1,
+  );
+  tooltip.style.left = (e.clientX + 16) + 'px';
+  tooltip.style.top  = (e.clientY -  8) + 'px';
+});
+
+renderer.domElement.addEventListener('pointerdown', () => {
+  controls.autoRotate = false;
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ── Render loop ─────────────────────────────────────────── */
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+
+  // Hover detection
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(flagMeshes);
+
+  if (hits.length) {
+    const obj = hits[0].object;
+    if (obj !== hovered) {
+      if (hovered) hovered.scale.setScalar(1);
+      hovered = obj;
+      hovered.scale.setScalar(1.35);
+    }
+    tooltip.textContent       = obj.userData.name;
+    tooltip.style.display     = 'block';
+    renderer.domElement.style.cursor = 'pointer';
+  } else {
+    if (hovered) { hovered.scale.setScalar(1); hovered = null; }
+    tooltip.style.display     = 'none';
+    renderer.domElement.style.cursor = 'grab';
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>

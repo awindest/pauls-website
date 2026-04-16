@@ -1,0 +1,20 @@
+<svg width="1200" height="900" viewBox="0 0 1200 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1200" y2="900" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1A0A2E"/>
+      <stop offset="0.6" stop-color="#7A1C4B"/>
+      <stop offset="1" stop-color="#D1495B"/>
+    </linearGradient>
+    <radialGradient id="flame" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(700 360) rotate(90) scale(300 360)">
+      <stop stop-color="#FFD2AA" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#FFD2AA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg3)"/>
+  <path d="M70 670C216 564 414 730 560 622C706 514 838 724 1038 610C1092 579 1148 569 1200 572V900H0V712C24 702 48 689 70 670Z" fill="white" fill-opacity="0.1"/>
+  <ellipse cx="700" cy="360" rx="360" ry="300" fill="url(#flame)"/>
+  <path d="M284 496C314 422 388 362 470 368C552 374 610 456 602 530C594 604 522 666 442 662C362 658 254 570 284 496Z" fill="#FDF1FF" fill-opacity="0.18"/>
+  <path d="M760 220C860 122 1018 164 1068 278C1118 392 1038 520 916 544C794 568 666 478 666 366C666 316 700 280 760 220Z" fill="#FFEAD6" fill-opacity="0.16"/>
+  <path d="M180 180L242 254L150 274L112 202L180 180Z" fill="#FFFFFF" fill-opacity="0.25"/>
+  <path d="M962 668L1052 706L980 770L898 720L962 668Z" fill="#FFFFFF" fill-opacity="0.22"/>
+</svg>

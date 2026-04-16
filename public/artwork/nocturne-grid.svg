@@ -1,0 +1,35 @@
+<svg width="1200" height="900" viewBox="0 0 1200 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg2" x1="100" y1="40" x2="1120" y2="860" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F0C29"/>
+      <stop offset="0.55" stop-color="#302B63"/>
+      <stop offset="1" stop-color="#24243E"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#F6E8FF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F6E8FF" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg2)"/>
+  <g opacity="0.55">
+    <path d="M120 110H1080" stroke="url(#line)"/>
+    <path d="M120 210H1080" stroke="url(#line)"/>
+    <path d="M120 310H1080" stroke="url(#line)"/>
+    <path d="M120 410H1080" stroke="url(#line)"/>
+    <path d="M120 510H1080" stroke="url(#line)"/>
+    <path d="M120 610H1080" stroke="url(#line)"/>
+    <path d="M120 710H1080" stroke="url(#line)"/>
+    <path d="M220 70V830" stroke="url(#line)"/>
+    <path d="M380 70V830" stroke="url(#line)"/>
+    <path d="M540 70V830" stroke="url(#line)"/>
+    <path d="M700 70V830" stroke="url(#line)"/>
+    <path d="M860 70V830" stroke="url(#line)"/>
+    <path d="M1020 70V830" stroke="url(#line)"/>
+  </g>
+  <g>
+    <rect x="205" y="195" width="170" height="170" rx="18" fill="#FF6FB5" fill-opacity="0.45"/>
+    <rect x="535" y="355" width="260" height="260" rx="24" fill="#8E7CFF" fill-opacity="0.35"/>
+    <rect x="875" y="145" width="120" height="410" rx="16" fill="#4AE6C7" fill-opacity="0.36"/>
+    <circle cx="392" cy="620" r="118" fill="#FEE8FF" fill-opacity="0.2"/>
+  </g>
+</svg>
